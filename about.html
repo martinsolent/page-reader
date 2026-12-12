@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Page Reader</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f6f8fa;--panel:#fff;--line:#d0d7de;--text:#1f2328;--mute:#59636e;--accent:#0969da}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--mute:#9198a1;--accent:#58a6ff}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "DM Sans",system-ui,sans-serif}
+header,main{max-width:860px;margin:0 auto;padding:16px}
+a{color:var(--accent)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 18px;margin-bottom:14px}
+video{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+h1{margin:8px 0}h2{font-size:1.15rem}
+summary{cursor:pointer;margin:8px 0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--panel);padding:6px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+<p><a href="index.html">Open Page Reader</a></p>
+</header>
+<main id="main">
+<h1>About Page Reader</h1>
+<p>Page Reader reads an HTML document aloud in screen reader order and checks it for common accessibility problems. It runs in the browser.</p>
+
+<section aria-labelledby="v">
+<h2 id="v">Video walkthrough</h2>
+<video controls preload="metadata" poster="poster.jpg" width="1280" height="720" aria-label="Page Reader walkthrough, 1 minute 25 seconds">
+<source src="walkthrough.mp4" type="video/mp4">
+<track kind="captions" src="walkthrough.vtt" srclang="en-GB" label="English" default>
+<p><a href="walkthrough.mp4">Download the walkthrough video</a></p>
+</video>
+<details>
+<summary>Read the transcript</summary>
+<p>This is Page Reader. It reads an HTML document aloud in the order a screen reader might, and flags accessibility problems.</p>
+<p>When it opens, an example booking page is already loaded, with problems built into it.</p>
+<p>Three buttons sit at the top. Load the example with problems, load the fixed version, or clear everything.</p>
+<p>To listen, press Play. You can also move one item at a time with Previous and Next, and change the voice or speed.</p>
+<p>As each item is read, it is outlined in the page preview, so you can match what you hear to what you see.</p>
+<p>The filter buttons narrow the list to headings, links, landmarks, form controls or images. With focus in the list, you can use the arrow keys and letter shortcuts too.</p>
+<p>Hide the page to try it by ear alone. Can you tell what the page is for, and book a room?</p>
+<p>The report lists errors first, then warnings and tips. Each one explains the fix and gives the WCAG reference.</p>
+<p>Press Show on page to find the element that caused a problem.</p>
+<p>Now load the fixed example. The same page passes the automated checks, and it is much easier to follow by ear.</p>
+<p>To check your own work, press Clear. Then open an HTML file, or paste your code and press Check this page.</p>
+<p>A clean report does not prove that a page is accessible. Always test with a keyboard and a real screen reader, such as NVDA or VoiceOver.</p>
+</details>
+</section>
+
+<section aria-labelledby="w">
+<h2 id="w">What it is for</h2>
+<p>It helps you hear what a page is like without seeing it. Try the example with problems first, listen with the page hidden, then compare it with the fixed version.</p>
+</section>
+
+<section aria-labelledby="l">
+<h2 id="l">What it can't do</h2>
+<p>A clean report does not prove that a page is accessible. The checker can't tell whether alt text is accurate, whether the reading order makes sense, or whether everything works by keyboard. Test with a keyboard and a screen reader such as NVDA or VoiceOver.</p>
+<p>It is a simplified model of a screen reader. It reads one HTML file at a time, does not run the page's scripts, and does not load stylesheets or images held in other files.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Reader: a screen reader and accessibility checker</title>
+<meta name="description" content="Open or paste an HTML document to hear it read in screen reader order and see accessibility problems with WCAG references.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{--bg:#f6f8fa;--panel:#fff;--line:#d0d7de;--text:#1f2328;--mute:#59636e;--accent:#0969da;--on:#fff;--err:#b3261e;--warn:#855800;--tip:#0969da;--hl:#ddf4ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--mute:#9198a1;--accent:#58a6ff;--on:#0d1117;--err:#ff7b72;--warn:#e3b341;--tip:#58a6ff;--hl:#132f4c}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "DM Sans",system-ui,sans-serif}
+header,main{max-width:1200px;margin:0 auto;padding:16px}
+h1{margin:0;font-size:1.6rem}h2{font-size:1.05rem;margin:0 0 10px}
+p{margin:6px 0}.mute{color:var(--mute)}
+a{color:var(--accent)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;min-width:0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+button,select,.file{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+textarea{width:100%;height:130px;font:12px/1.5 "JetBrains Mono",monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px}
+#now{font:600 14px/1.5 "JetBrains Mono",monospace;background:var(--hl);border-radius:6px;padding:10px;min-height:64px;margin-bottom:8px}
+#list{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+#list button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:5px 10px;border-bottom:1px solid var(--line)}
+#list button[aria-current="true"]{background:var(--hl)}
+.kind{font:600 11px "JetBrains Mono",monospace;color:var(--mute);margin-right:8px}
+.frame{position:relative}
+iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#cover{position:absolute;inset:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;padding:20px;text-align:center}
+#cover[hidden]{display:none}
+.issue{border:1px solid var(--line);border-left:5px solid var(--tip);border-radius:6px;padding:10px;margin-bottom:8px}
+.issue.error{border-left-color:var(--err)}.issue.warning{border-left-color:var(--warn)}
+.sev{font-weight:700;text-transform:uppercase;font-size:12px}.error .sev{color:var(--err)}.warning .sev{color:var(--warn)}.tip .sev{color:var(--tip)}
+code{font:12px "JetBrains Mono",monospace;word-break:break-all}
+#report{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 10px}
+@media (max-width:400px){#report{grid-template-columns:minmax(0,1fr)}}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--panel);padding:6px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+<h1>Page Reader</h1>
+<p class="mute">Open an HTML document, listen to it the way a screen reader would read it, then fix what the checker finds.</p>
+<p><a href="about.html">About Page Reader, with a video walkthrough</a></p>
+</header>
+<main id="main">
+<section aria-labelledby="h-load">
+<h2 id="h-load">1. Load a page</h2>
+<div class="row">
+<button id="sampleBad" aria-pressed="false">Load example with problems</button>
+<button id="sampleGood" aria-pressed="false">Load fixed example</button>
+<button id="own">Clear</button>
+</div>
+<p id="example" role="status"></p>
+<div class="row">
+<label class="file">Open HTML file <input type="file" id="file" accept=".html,.htm,text/html"></label>
+</div>
+<label for="src">Or paste HTML here</label>
+<textarea id="src" spellcheck="false"></textarea>
+<div class="row"><button class="primary" id="run">Check this page</button></div>
+</section>
+
+<div class="cols">
+<section aria-labelledby="h-read">
+<h2 id="h-read">2. Listen</h2>
+<div class="row">
+<button class="primary" id="play">Play</button>
+<button id="stop">Stop</button>
+<button id="prev">Previous</button>
+<button id="next">Next</button>
+</div>
+<div class="row">
+<label>Voice <select id="voice"></select></label>
+<label>Speed <select id="rate"><option value="0.8">0.8x</option><option value="1" selected>1x</option><option value="1.3">1.3x</option><option value="1.7">1.7x</option></select></label>
+</div>
+<div class="row" role="group" aria-label="Show only">
+<button data-f="all" aria-pressed="true">Everything</button>
+<button data-f="heading" aria-pressed="false">Headings</button>
+<button data-f="link" aria-pressed="false">Links</button>
+<button data-f="landmark" aria-pressed="false">Landmarks</button>
+<button data-f="form" aria-pressed="false">Form controls</button>
+<button data-f="image" aria-pressed="false">Images</button>
+</div>
+<div id="now">Load a page to begin.</div>
+<ol id="list" aria-label="Reading order"></ol>
+<p class="mute">With focus in the list: up and down arrows move, H heading, K link, D landmark, F form control, G image. Add Shift to go backwards.</p>
+</section>
+
+<section aria-labelledby="h-view">
+<h2 id="h-view">Page preview</h2>
+<div class="row"><button id="blind" aria-pressed="false">Hide the page (listen only)</button></div>
+<div class="frame">
+<iframe id="view" sandbox="allow-same-origin" title="Preview of the loaded page"></iframe>
+<div id="cover" hidden>The page is hidden. Can you tell what it is for, and complete its task, from the speech alone?</div>
+</div>
+<p class="mute">Scripts in the loaded page do not run. Linked stylesheets and images that sit in other files are not loaded, so contrast and visibility checks only use styles inside the document.</p>
+</section>
+</div>
+
+<section aria-labelledby="h-rep">
+<h2 id="h-rep">3. Accessibility report</h2>
+<p id="summary" role="status">Nothing checked yet.</p>
+<div class="row"><button id="copy">Copy report</button><span id="copied" role="status"></span></div>
+<div id="report"></div>
+<p class="mute">An automated check cannot show that a page is accessible. It can't judge whether alt text is accurate, whether the reading order makes sense, or whether everything works by keyboard. Before claiming a page is accessible, test it by keyboard and with a real screen reader such as NVDA or VoiceOver. This reader is a simplified model of how they behave.</p>
+</section>
+</main>
+
+<script type="text/plain" id="bad"><!DOCTYPE html>
+<html>
+<head><title></title>
+<meta name="viewport" content="width=device-width, user-scalable=no">
+<style>.faint{color:#aaa}.btn{display:inline-block;padding:6px;border:1px solid #333}</style></head>
+<body>
+<div><a href="#"><img src="logo.png"></a></div>
+<h3>Book a study room</h3>
+<p class="faint">Rooms are open from 9 until 5.</p>
+<p>To read the rules <a href="rules.html">click here</a>.</p>
+<img src="room.jpg" alt="IMG_2041.jpg">
+<form>
+<input type="text" placeholder="Your name">
+<select><option>Room 1</option><option>Room 2</option></select>
+<div class="btn" onclick="send()">Book</div>
+<button><svg width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
+</form>
+<table><tr><td>Room</td><td>Seats</td></tr><tr><td>1</td><td>6</td></tr></table>
+</body>
+</html></script>
+
+<script type="text/plain" id="good"><!DOCTYPE html>
+<html lang="en-GB">
+<head><title>Book a study room</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>.note{color:#555}</style></head>
+<body>
+<a href="#main">Skip to main content</a>
+<header><a href="/">Library home</a></header>
+<main id="main">
+<h1>Book a study room</h1>
+<p class="note">Rooms are open from 9 until 5.</p>
+<p><a href="rules.html">Read the room booking rules</a>.</p>
+<img src="room.jpg" alt="A study room with a round table and six chairs">
+<form>
+<label for="n">Your name</label> <input id="n" type="text" autocomplete="name">
+<label for="r">Room</label> <select id="r"><option>Room 1</option><option>Room 2</option></select>
+<button type="submit">Book room</button>
+</form>
+<table><caption>Room sizes</caption>
+<tr><th scope="col">Room</th><th scope="col">Seats</th></tr>
+<tr><th scope="row">1</th><td>6</td></tr></table>
+</main>
+</body>
+</html></script>
+
+<script>
+const $ = id => document.getElementById(id);
+const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+let items = [], issues = [], filter = 'all', cur = -1, playing = false, run = 0, doc = null, marked = null;
+
+/* ---------- names and roles ---------- */
+const hidden = el => {
+  if (el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('hidden') || el.hasAttribute('inert')) return true;
+  const s = doc.defaultView.getComputedStyle(el);
+  return s.display === 'none' || s.visibility === 'hidden';
+};
+function contentName(el) {
+  let out = '';
+  el.childNodes.forEach(n => {
+    if (n.nodeType === 3) out += n.textContent;
+    else if (n.nodeType === 1 && !/^(script|style|select|textarea)$/i.test(n.tagName) && !hidden(n)) {
+      if (n.getAttribute('aria-label')) out += ' ' + n.getAttribute('aria-label') + ' ';
+      else if (n.tagName === 'IMG') out += ' ' + (n.getAttribute('alt') || '') + ' ';
+      else if (n.tagName.toLowerCase() === 'svg') out += ' ' + (n.querySelector('title')?.textContent || '') + ' ';
+      else out += ' ' + contentName(n) + ' ';
+    }
+  });
+  return clean(out);
+}
+function labelled(el) {
+  const ids = clean(el.getAttribute('aria-labelledby'));
+  if (ids) {
+    const t = clean(ids.split(' ').map(i => { const r = doc.getElementById(i); return r ? r.getAttribute('aria-label') || r.textContent : ''; }).join(' '));
+    if (t) return t;
+  }
+  return clean(el.getAttribute('aria-label'));
+}
+function role(el) {
+  const r = clean(el.getAttribute('role')).split(' ')[0];
+  if (r) return r;
+  const t = el.tagName.toLowerCase();
+  if (/^h[1-6]$/.test(t)) return 'heading';
+  if (t === 'a') return el.hasAttribute('href') ? 'link' : '';
+  if (t === 'img') return el.getAttribute('alt') === '' ? 'presentation' : 'img';
+  if (t === 'svg') return 'img';
+  if (t === 'button' || t === 'summary') return 'button';
+  if (t === 'input') {
+    const y = (el.getAttribute('type') || 'text').toLowerCase();
+    if (y === 'hidden') return '';
+    if (/^(button|submit|reset|image|file)$/.test(y)) return 'button';
+    return { checkbox:'checkbox', radio:'radio', range:'slider', number:'spinbutton', search:'searchbox' }[y] || 'textbox';
+  }
+  if (t === 'textarea') return 'textbox';
+  if (t === 'select') return 'combobox';
+  const inSection = el.parentElement && el.parentElement.closest('article,aside,main,nav,section');
+  if (t === 'header') return inSection ? '' : 'banner';
+  if (t === 'footer') return inSection ? '' : 'contentinfo';
+  if ((t === 'section' || t === 'form') && !labelled(el)) return '';
+  return { nav:'navigation', main:'main', aside:'complementary', section:'region', form:'form', search:'search', ul:'list', ol:'list', li:'listitem', table:'table', iframe:'frame', fieldset:'group', dialog:'dialog' }[t] || '';
+}
+const LANDMARKS = ['banner','navigation','main','complementary','contentinfo','region','form','search'];
+const CONTROLS = ['textbox','combobox','checkbox','radio','slider','spinbutton','searchbox','button','switch','listbox'];
+function name(el, r) {
+  let n = labelled(el);
+  if (n) return n;
+  const t = el.tagName.toLowerCase();
+  if (t === 'img') return clean(el.getAttribute('alt') ?? el.getAttribute('title'));
+  if (t === 'svg') return clean(el.querySelector('title')?.textContent);
+  if (/^(input|select|textarea)$/.test(t)) {
+    if (el.labels && el.labels.length) n = clean([...el.labels].map(contentName).join(' '));
+    const y = (el.type || '').toLowerCase();
+    if (!n && /^(button|submit|reset)$/.test(y)) n = el.value || (y === 'submit' ? 'Submit' : y === 'reset' ? 'Reset' : '');
+    if (!n && y === 'image') n = el.getAttribute('alt') || '';
+    return clean(n || el.getAttribute('title') || el.getAttribute('placeholder'));
+  }
+  if (t === 'table') return clean(el.caption?.textContent);
+  if (t === 'fieldset') return clean(el.querySelector(':scope > legend')?.textContent);
+  if (['link','button','heading','tab','menuitem','checkbox','radio','switch'].includes(r)) n = contentName(el);
+  return n || clean(el.getAttribute('title'));
+}
+
+/* ---------- reading order ---------- */
+function build() {
+  items = [];
+  let buf = '', bufEl = null;
+  const add = (type, say, el) => items.push({ type, say: clean(say), el });
+  const flush = () => { if (/[\p{L}\p{N}]/u.test(buf)) add('text', buf, bufEl); buf = ''; bufEl = null; };
+  function walk(node) {
+    if (node.nodeType === 3) { if (clean(node.textContent)) { bufEl = bufEl || node.parentElement; } buf += node.textContent; return; }
+    if (node.nodeType !== 1) return;
+    const el = node, t = el.tagName.toLowerCase();
+    if (/^(script|style|template|noscript|head|caption|legend)$/.test(t) || hidden(el)) return;
+    if (t === 'label' && el.control) return;
+    const r = role(el), n = r ? name(el, r) : '';
+    const block = !/^(inline|contents)$/.test(doc.defaultView.getComputedStyle(el).display);
+    if (r === 'presentation' && t === 'img') return;
+    if (block || r) flush();
+    if (r === 'heading') add('heading', `Heading level ${el.getAttribute('aria-level') || (/^h\d$/.test(t) ? t[1] : 2)}, ${n || 'blank'}`, el);
+    else if (r === 'link') add('link', `Link, ${n || el.getAttribute('href') || 'unnamed'}`, el);
+    else if (r === 'img') { if (!(t === 'svg' && !n)) add('image', n ? `Image, ${n}` : `Image, unlabelled, ${(el.getAttribute('src') || '').split('/').pop().slice(0,40)}`, el); }
+    else if (CONTROLS.includes(r)) {
+      let state = '';
+      if (r === 'checkbox' || r === 'radio' || r === 'switch') state = (el.checked || el.getAttribute('aria-checked') === 'true') ? ', checked' : ', not checked';
+      if (t === 'select') state = `, ${clean(el.selectedOptions[0]?.textContent) || 'nothing selected'}`;
+      if (el.required || el.getAttribute('aria-required') === 'true') state += ', required';
+      if (el.disabled) state += ', unavailable';
+      if (el.hasAttribute('aria-expanded')) state += el.getAttribute('aria-expanded') === 'true' ? ', expanded' : ', collapsed';
+      const word = { textbox:'edit text', combobox:'combo box', spinbutton:'number field', searchbox:'search field' }[r] || r;
+      add('form', `${n || 'Unlabelled'}, ${word}${state}`, el);
+    } else {
+      const land = LANDMARKS.includes(r);
+      if (land) add('landmark', `${n ? n + ', ' : ''}${r} landmark`, el);
+      else if (r === 'list') add('text', `List, ${[...el.children].filter(c => c.tagName === 'LI').length} items`, el);
+      else if (r === 'table') add('text', `Table${n ? ', ' + n : ''}, ${el.rows?.length || 0} rows`, el);
+      else if (r === 'listitem') add('text', 'List item', el);
+      else if (r === 'frame') add('text', `Frame, ${el.getAttribute('title') || 'untitled'}`, el);
+      else if (r === 'group' || r === 'dialog') add('text', `${n ? n + ', ' : ''}${r}`, el);
+      if (t !== 'iframe') el.childNodes.forEach(walk);
+      if (block) flush();
+      if (land) add('text', `End of ${r}`, el);
+    }
+  }
+  add('text', `Page: ${clean(doc.title) || 'untitled'}`, doc.body);
+  doc.body.childNodes.forEach(walk);
+  flush();
+  add('text', 'End of page', doc.body);
+}
+
+/* ---------- checks ---------- */
+const describe = el => {
+  if (!el || el === doc.documentElement || el === doc.body) return '';
+  const c = el.cloneNode(false);
+  c.removeAttribute('data-pr');
+  return c.outerHTML.split('</')[0].slice(0, 110);
+};
+function issue(sev, title, fix, wcag, el) { issues.push({ sev, title, fix, wcag, el, code: describe(el) }); }
+const rgb = s => { const m = s.match(/^rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+const mix = (top, under) => [0,1,2].map(i => top[i] * top[3] + under[i] * (1 - top[3]));
+const lum = c => { const [r,g,b] = c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126*r + .7152*g + .0722*b; };
+function contrast(el) {
+  const win = doc.defaultView, s = win.getComputedStyle(el), layers = [];
+  for (let e = el; e; e = e.parentElement) {
+    const es = win.getComputedStyle(e);
+    if (es.backgroundImage !== 'none') return null;
+    const c = rgb(es.backgroundColor);
+    if (!c) return null;
+    if (c[3] > 0) layers.push(c);
+  }
+  const bg = layers.reverse().reduce((under, c) => mix(c, under), [255,255,255]);
+  const fg = rgb(s.color);
+  if (!fg) return null;
+  const a = lum(mix(fg, bg)), b = lum(bg);
+  const size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.66 && +s.fontWeight >= 700);
+  return { ratio: (Math.max(a,b) + .05) / (Math.min(a,b) + .05), need: large ? 3 : 4.5 };
+}
+function check() {
+  issues = [];
+  const all = sel => [...doc.querySelectorAll(sel)];
+  const shown = el => { for (let e = el; e; e = e.parentElement) if (hidden(e)) return false; return true; };
+  const root = doc.documentElement;
+  if (!clean(root.getAttribute('lang'))) issue('error', 'The page language is not set', 'Add lang to the html element, for example lang="en-GB", so speech uses the right pronunciation.', '3.1.1', root);
+  if (!clean(doc.title)) issue('error', 'The page has no title', 'Add a title element that says what this page is for. It is the first thing announced.', '2.4.2');
+  all('img').filter(shown).forEach(i => {
+    const alt = i.getAttribute('alt');
+    if (alt === null) { if (!labelled(i)) issue('error', 'Image has no alt attribute', 'Describe what the image tells the reader, or use alt="" if it is decoration.', '1.1.1', i); }
+    else if (/\.(png|jpe?g|gif|svg|webp)$|^(img|dsc)[_-]?\d+/i.test(alt)) issue('error', 'Alt text is a file name', 'Replace it with a description of what the image shows or does.', '1.1.1', i);
+    else if (/^(image|picture|photo|graphic) of\b/i.test(alt)) issue('tip', 'Alt text starts with "image of"', 'The screen reader already says it is an image.', '1.1.1', i);
+  });
+  all('a[href], button, input, select, textarea, [role="button"], [role="link"]').filter(shown).forEach(el => {
+    const r = role(el);
+    if (!r) return;
+    const n = name(el, r), field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && r !== 'button';
+    if (!n) issue('error', r === 'link' ? 'Link has no name' : field ? 'Form control has no label' : 'Button has no name', field ? 'Connect a label element using for and id.' : 'Add visible text, alt text on the image inside, or aria-label.', field ? '1.3.1, 4.1.2' : '4.1.2', el);
+    else if (field && el.getAttribute('placeholder') && !el.labels?.length && !labelled(el)) issue('warning', 'Placeholder is used as the only label', 'Add a visible label. Placeholder text disappears when someone types.', '3.3.2', el);
+    else if (r === 'link' && /^(click here|here|read more|more|link|learn more|this)$/i.test(n)) issue('warning', `Vague link text "${n}"`, 'Say where the link goes. People often browse a list of links on its own.', '2.4.4', el);
+  });
+  const heads = all('h1,h2,h3,h4,h5,h6').filter(shown);
+  if (!heads.some(h => h.tagName === 'H1')) issue('warning', 'No level 1 heading', 'Add one h1 naming the main content.', '1.3.1');
+  let last = 0;
+  heads.forEach(h => {
+    const l = +h.tagName[1];
+    if (!name(h, 'heading')) issue('error', 'Empty heading', 'Add text or remove the heading.', '1.3.1', h);
+    if (last && l > last + 1) issue('warning', `Heading level jumps from ${last} to ${l}`, 'Use levels in order to show the structure.', '1.3.1', h);
+    last = l;
+  });
+  const mains = all('main, [role="main"]').filter(shown);
+  if (!mains.length) issue('warning', 'No main landmark', 'Wrap the main content in a main element so people can jump to it.', '1.3.1, 2.4.1');
+  if (mains.length > 1) issue('warning', 'More than one main landmark', 'Keep one main element visible.', '1.3.1', mains[1]);
+  const first = doc.querySelector('a[href], button, input, select, textarea');
+  if (all('nav, header').length && !(first?.getAttribute('href') || '').startsWith('#')) issue('tip', 'No skip link', 'A first link to the main content saves keyboard users tabbing through menus.', '2.4.1');
+  const seen = new Set();
+  all('[id]').forEach(e => { if (seen.has(e.id)) issue('warning', `Duplicate id "${e.id}"`, 'Each id must be unique, or labels and references can point at the wrong element.', '1.3.1', e); seen.add(e.id); });
+  all('[aria-labelledby], [aria-describedby]').forEach(e => ['aria-labelledby','aria-describedby'].forEach(a => clean(e.getAttribute(a)).split(' ').filter(Boolean).forEach(i => { if (!doc.getElementById(i)) issue('error', `${a} points to a missing id "${i}"`, 'Fix the id or remove the reference.', '1.3.1, 4.1.2', e); })));
+  all('[tabindex]').forEach(e => { if (+e.getAttribute('tabindex') > 0) issue('warning', 'Positive tabindex changes the tab order', 'Use tabindex="0" and put elements in the right order in the HTML.', '2.4.3', e); });
+  all('div[onclick], span[onclick], li[onclick], img[onclick]').forEach(e => { if (!e.hasAttribute('tabindex') || !e.hasAttribute('role')) issue('error', 'Clickable element that the keyboard or screen reader cannot use', 'Use a button element.', '2.1.1, 4.1.2', e); });
+  all('[aria-hidden="true"]').forEach(e => { const f = e.matches('a[href],button,input,select,textarea') ? e : e.querySelector('a[href],button,input,select,textarea'); if (f && f.getAttribute('tabindex') !== '-1') issue('error', 'Focusable element inside aria-hidden', 'Keyboard users can reach it but it is not announced. Remove aria-hidden or take it out of the tab order.', '4.1.2', f); });
+  all('table').filter(shown).forEach(t => { if (!/presentation|none/.test(t.getAttribute('role') || '') && !t.querySelector('th')) issue('warning', 'Table has no header cells', 'Use th for column and row headings. If the table is only for layout, use CSS.', '1.3.1', t); });
+  all('iframe').forEach(f => { if (!clean(f.getAttribute('title'))) issue('error', 'Frame has no title', 'Add a title describing its content.', '4.1.2', f); });
+  all('video').forEach(v => { if (!v.querySelector('track[kind="captions"]')) issue('warning', 'Video has no captions track', 'Add captions, or check they are built into the video.', '1.2.2', v); });
+  all('video[autoplay], audio[autoplay]').forEach(v => { if (!v.muted && !v.hasAttribute('muted')) issue('error', 'Sound plays automatically', 'Remove autoplay. It can drown out a screen reader.', '1.4.2', v); });
+  const vp = doc.querySelector('meta[name="viewport"]')?.getAttribute('content') || '';
+  if (/user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0*)?(\D|$)/i.test(vp)) issue('error', 'Zooming is disabled', 'Remove user-scalable=no and maximum-scale from the viewport tag.', '1.4.4');
+  let low = 0;
+  all('body *').forEach(e => {
+    if (low >= 15 || /^(SCRIPT|STYLE|OPTION)$/.test(e.tagName) || e.disabled) return;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && clean(n.textContent)) || !shown(e)) return;
+    const c = contrast(e);
+    if (c && c.ratio < c.need) { low++; issue('error', `Low text contrast, ${(Math.floor(c.ratio * 100) / 100).toFixed(2)}:1`, `This text needs at least ${c.need}:1. Darken the text or lighten the background (or the reverse).`, '1.4.3', e); }
+  });
+  const order = { error:0, warning:1, tip:2 };
+  issues.sort((a,b) => order[a.sev] - order[b.sev]);
+}
+
+/* ---------- display ---------- */
+function highlight(el) {
+  if (marked) marked.style.cssText = marked.dataset.pr || '';
+  marked = null;
+  if (!el || el === doc.body || el === doc.documentElement) return;
+  marked = el;
+  el.dataset.pr = el.style.cssText;
+  el.style.outline = '4px solid #bf3989';
+  el.style.outlineOffset = '2px';
+  const w = doc.defaultView;
+  w.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + w.scrollY - 100));
+}
+const visible = () => items.map((x,i) => i).filter(i => filter === 'all' || items[i].type === filter);
+function drawList() {
+  $('list').replaceChildren(...visible().map(i => {
+    const li = document.createElement('li'), b = document.createElement('button'), k = document.createElement('span');
+    k.className = 'kind'; k.textContent = items[i].type;
+    b.dataset.i = i; b.append(k, items[i].say);
+    b.setAttribute('aria-current', i === cur);
+    b.onclick = () => { halt(); select(i); speak(items[i].say); };
+    li.append(b); return li;
+  }));
+  if (!visible().length && doc) $('list').textContent = 'None found on this page.';
+}
+function select(i, focus) {
+  cur = i;
+  $('now').textContent = items[i].say;
+  highlight(items[i].el);
+  $('list').querySelectorAll('button').forEach(b => {
+    const on = +b.dataset.i === i;
+    b.setAttribute('aria-current', on);
+    if (on) { const l = $('list'); l.scrollTop += b.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 2; if (focus) b.focus({ preventScroll:true }); }
+  });
+}
+function drawReport() {
+  const n = s => issues.filter(i => i.sev === s).length;
+  $('summary').textContent = issues.length ? `${n('error')} errors, ${n('warning')} warnings, ${n('tip')} tips.` : 'No problems found by these automated checks. Manual testing is still needed.';
+  $('report').replaceChildren(...issues.map(x => {
+    const d = document.createElement('div');
+    d.className = 'issue ' + x.sev;
+    const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; d.append(e); return e; };
+    add('span', x.sev, 'sev'); add('p', x.title).style.fontWeight = '700'; add('p', x.fix); add('p', 'WCAG ' + x.wcag, 'mute');
+    if (x.code) add('code', x.code);
+    if (x.el && x.el !== doc.documentElement) { const p = add('p', ''), b = document.createElement('button'); b.textContent = 'Show on page'; b.onclick = () => { setBlind(false); highlight(x.el); $('view').scrollIntoView({ block:'center' }); }; p.append(b); }
+    return d;
+  }));
+}
+
+/* ---------- speech ---------- */
+const synth = window.speechSynthesis;
+let voices = [], utter = null;
+function loadVoices() {
+  if (!synth) return;
+  const chosen = $('voice').value;
+  voices = synth.getVoices();
+  $('voice').replaceChildren(...voices.map((v,i) => new Option(`${v.name} (${v.lang})`, i)));
+  const pref = voices.findIndex(v => v.lang === 'en-GB' && /female|sonia|libby|serena|kate|martha/i.test(v.name));
+  const gb = voices.findIndex(v => v.lang === 'en-GB');
+  $('voice').value = chosen || Math.max(0, pref >= 0 ? pref : gb);
+}
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+function speak(text, done) {
+  if (!synth) { $('now').textContent = text + ' (speech is not available in this browser)'; return; }
+  const mine = ++run;
+  synth.cancel();
+  const parts = text.match(/.{1,180}(\s|$)|\S+/g) || [text];
+  const next = () => {
+    if (mine !== run) return;
+    if (!parts.length) { done && done(); return; }
+    utter = new SpeechSynthesisUtterance(parts.shift());
+    const v = voices[$('voice').value];
+    if (v) { utter.voice = v; utter.lang = v.lang; }
+    utter.rate = +$('rate').value;
+    utter.onend = next;
+    utter.onerror = () => { if (mine === run) halt(); };
+    synth.speak(utter);
+  };
+  next();
+}
+function halt() { run++; playing = false; synth && synth.cancel(); $('play').textContent = 'Play'; }
+function playFrom(i) {
+  select(i);
+  speak(items[i].say, () => {
+    const v = visible(), n = v.find(x => x > i);
+    if (playing && n !== undefined) playFrom(n); else halt();
+  });
+}
+function step(dir, type, focus) {
+  const v = visible().filter(i => !type || items[i].type === type);
+  const i = dir > 0 ? v.find(x => x > cur) : [...v].reverse().find(x => x < cur);
+  halt();
+  if (i === undefined) { speak(dir > 0 ? 'No next item' : 'No previous item'); return; }
+  select(i, focus); speak(items[i].say);
+}
+$('play').onclick = () => {
+  if (playing) { halt(); return; }
+  const v = visible();
+  if (!v.length || !synth) return;
+  playing = true; $('play').textContent = 'Pause';
+  playFrom(v.includes(cur) && cur < items.length - 1 ? cur : v[0]);
+};
+$('stop').onclick = () => { halt(); if (items.length) { cur = -1; highlight(null); drawList(); $('now').textContent = 'Stopped.'; } };
+$('next').onclick = () => step(1);
+$('prev').onclick = () => step(-1);
+$('list').onkeydown = e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), types = { h:'heading', k:'link', d:'landmark', f:'form', g:'image' };
+  if (k === 'arrowdown') step(1, null, true);
+  else if (k === 'arrowup') step(-1, null, true);
+  else if (types[k]) step(e.shiftKey ? -1 : 1, types[k], true);
+  else return;
+  e.preventDefault();
+};
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+  halt(); filter = b.dataset.f;
+  document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawList();
+});
+function setBlind(on) { $('cover').hidden = !on; $('view').setAttribute('aria-hidden', on); $('view').tabIndex = on ? -1 : 0; $('blind').setAttribute('aria-pressed', on); }
+$('blind').onclick = () => setBlind($('cover').hidden);
+
+/* ---------- loading ---------- */
+function showExample(which) {
+  $('sampleBad').setAttribute('aria-pressed', which === 'bad');
+  $('sampleGood').setAttribute('aria-pressed', which === 'good');
+  $('example').textContent = which === 'bad' ? 'Showing the example booking page with problems built in. See the report below for what was flagged.'
+    : which === 'good' ? 'Showing the same booking page with the problems fixed.' : '';
+}
+function load(example) {
+  const html = $('src').value;
+  halt();
+  if (!clean(html)) { $('now').textContent = 'Paste some HTML or open a file first.'; return; }
+  showExample(example);
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  parsed.querySelectorAll('script, meta[http-equiv="refresh" i], base').forEach(e => e.remove());
+  if (/<meta[^>]+http-equiv\s*=\s*["']?refresh/i.test(html)) var refresh = true;
+  $('view').onload = () => {
+    doc = $('view').contentDocument;
+    marked = null; cur = -1;
+    check();
+    if (refresh) issue('warning', 'The page refreshes or redirects itself', 'Remove the meta refresh, or give people control over it.', '2.2.1');
+    build(); drawList(); drawReport();
+    $('now').textContent = `Ready. ${items.length} items. Press Play.`;
+    // stop links and buttons in the preview from navigating away
+    const s = doc.createElement('style'); s.textContent = 'a,area,button,input[type=submit]{pointer-events:none!important}'; doc.head.append(s);
+  };
+  $('view').srcdoc = '<!DOCTYPE html>' + parsed.documentElement.outerHTML;
+}
+$('run').onclick = () => load();
+$('sampleBad').onclick = () => { $('src').value = $('bad').textContent; load('bad'); };
+$('sampleGood').onclick = () => { $('src').value = $('good').textContent; load('good'); };
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) { $('src').value = await f.text(); load(); } };
+$('copy').onclick = async () => {
+  if (!doc) { $('copied').textContent = 'Check a page first.'; return; }
+  const text = `Accessibility report: ${clean(doc.title) || 'untitled page'}\n${$('summary').textContent}\n\n` + issues.map(i => `[${i.sev}] ${i.title} (WCAG ${i.wcag})\n${i.fix}${i.code ? '\n' + i.code : ''}`).join('\n\n');
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied.'; }
+  catch { $('copied').textContent = 'Copying was blocked by the browser.'; }
+};
+$('own').onclick = () => {
+  halt();
+  $('view').onload = null; $('view').srcdoc = '';
+  doc = null; items = []; issues = []; cur = -1; marked = null;
+  $('src').value = ''; $('file').value = ''; $('copied').textContent = '';
+  $('list').replaceChildren(); $('report').replaceChildren();
+  $('now').textContent = 'Load a page to begin.'; $('summary').textContent = 'Nothing checked yet.';
+  showExample();
+  document.querySelector('[data-f="all"]').click(); setBlind(false);
+  $('src').focus();
+};
+window.addEventListener('pagehide', halt);
+$('sampleBad').onclick(); // show a worked example on first visit
+</script>
+</body>
+</html>
