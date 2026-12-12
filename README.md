@@ -2,9 +2,13 @@
 
 Page Reader reads an HTML document aloud in screen reader order and checks it for common accessibility problems. It runs in the browser.
 
+[Open Page Reader](https://martinsolent.github.io/page-reader/) | [About Page Reader, with a video walkthrough](https://martinsolent.github.io/page-reader/about.html)
+
+![Page Reader showing the reading order list, the page preview with the current item outlined, and the accessibility report](screenshot.png)
+
 ## How to use it
 
-Open `index.html`. An example booking page with problems is already loaded.
+Open [Page Reader](https://martinsolent.github.io/page-reader/) (`index.html`). An example booking page with problems is already loaded.
 
 1. Choose what to check:
    - **Load example with problems**
@@ -43,6 +47,7 @@ Page Reader does not run scripts in the page you load, and it does not load styl
 | `walkthrough.mp4` | The video |
 | `walkthrough.vtt` | Captions |
 | `poster.jpg` | Image shown before the video plays |
+| `screenshot.png` | Picture used in this README |
 
 ## Putting it on GitHub Pages
 
