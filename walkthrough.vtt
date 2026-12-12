@@ -1,0 +1,70 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:05.341
+This is Page Reader. It reads an HTML document aloud in the order a screen reader
+
+00:00:05.341 --> 00:00:07.831
+might, and flags accessibility problems.
+
+00:00:08.633 --> 00:00:13.223
+When it opens, an example booking page is already loaded, with problems built into
+
+00:00:13.223 --> 00:00:13.391
+it.
+
+00:00:14.200 --> 00:00:18.385
+Three buttons sit at the top. Load the example with problems, load the fixed
+
+00:00:18.385 --> 00:00:19.981
+version, or clear everything.
+
+00:00:20.767 --> 00:00:25.311
+To listen, press Play. You can also move one item at a time with Previous and Next,
+
+00:00:25.311 --> 00:00:26.953
+and change the voice or speed.
+
+00:00:27.767 --> 00:00:32.278
+As each item is read, it is outlined in the page preview, so you can match what you
+
+00:00:32.278 --> 00:00:33.420
+hear to what you see.
+
+00:00:34.233 --> 00:00:38.912
+The filter buttons narrow the list to headings, links, landmarks, form controls or
+
+00:00:38.912 --> 00:00:43.705
+images. With focus in the list, you can use the arrow keys and letter shortcuts too.
+
+00:00:44.500 --> 00:00:48.967
+Hide the page to try it by ear alone. Can you tell what the page is for, and book a
+
+00:00:48.967 --> 00:00:49.236
+room?
+
+00:00:50.033 --> 00:00:55.459
+The report lists errors first, then warnings and tips. Each one explains the fix and
+
+00:00:55.459 --> 00:00:57.073
+gives the WCAG reference.
+
+00:00:57.867 --> 00:01:01.003
+Press Show on page to find the element that caused a problem.
+
+00:01:01.800 --> 00:01:06.669
+Now load the fixed example. The same page passes the automated checks, and it is
+
+00:01:06.669 --> 00:01:08.435
+much easier to follow by ear.
+
+00:01:09.233 --> 00:01:14.141
+To check your own work, press Clear. Then open an HTML file, or paste your code and
+
+00:01:14.141 --> 00:01:15.441
+press Check this page.
+
+00:01:16.233 --> 00:01:21.319
+A clean report does not prove that a page is accessible. Always test with a keyboard
+
+00:01:21.319 --> 00:01:24.468
+and a real screen reader, such as NVDA or VoiceOver.
